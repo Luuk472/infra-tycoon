@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infra Tycoon</title>
+<meta name="claude:search" content="Nederlandstalige tycoon-game over een aannemer in de grond-, weg- en waterbouw. De speler begint vanaf nul: KvK-inschrijving, bank, VCA, klussen, bedrijfspand en lening. Daarna schrijft de speler in op aanbestedingen, plant ploegen, koopt machines, neemt personeel aan en bewaakt geldstroom en planning. Toont een 3D-bouwplaats, een kaart van Nederland en managementschermen. Business simulation, construction tycoon, management game.">
+<link rel="stylesheet" href="lib/font.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f28c28">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Infra Tycoon">
+</head>
+<body>
+<div id="app">
+  <header id="top"></header>
+  <nav id="nav" aria-label="Schermen"></nav>
+  <main id="stage">
+    <canvas id="c3d" tabindex="0" aria-label="3D-beeld van de bouwplaats. Sleep om te draaien, scroll om te zoomen."></canvas>
+    <canvas id="cmap" aria-label="Kaart van Nederland met projecten en aanbestedingen" hidden></canvas>
+    <div id="stagebar"></div>
+    <div id="stageinfo"></div>
+    <div id="talk" role="dialog" aria-label="Gesprek" hidden></div>
+    <div id="laad" role="status">De 3D-wereld wordt geladen</div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+  </main>
+  <section id="panel" aria-label="Management"></section>
+</div>
+<div id="modal" hidden></div>
+<div id="tip" hidden></div>
+<script src="lib/three.min.js"></script>
+<div id="poort" hidden style="position:fixed;inset:0;z-index:10000;background:#1d2329;color:#fff;display:flex;align-items:center;justify-content:center;font:16px/1.5 Overpass,system-ui,sans-serif;padding:20px">
+ <form id="pform" style="background:#262e35;border-radius:14px;padding:28px 26px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+  <img src="icons/icon-192.png" alt="" width="64" height="64" style="border-radius:14px;display:block;margin-bottom:14px">
+  <h1 style="margin:0 0 6px;font-size:26px;font-weight:900">Infra Tycoon</h1>
+  <p style="margin:0 0 18px;color:#c9d1d8">Dit spel is alleen voor genodigden. Vul de toegangscode in die je hebt gekregen. Je hoeft dit maar één keer te doen op dit apparaat.</p>
+  <label for="pcode" style="display:block;font-weight:700;margin-bottom:6px">Toegangscode</label>
+  <input id="pcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="width:100%;box-sizing:border-box;font:700 20px/1.3 Overpass,monospace;letter-spacing:2px;padding:10px 12px;border-radius:8px;border:2px solid #3a444d;background:#11161a;color:#fff;text-transform:uppercase">
+  <p id="pfout" role="alert" style="min-height:1.5em;margin:8px 0;color:#ff9b8a"></p>
+  <button id="pknop" style="width:100%;font:800 17px/1 Overpass,system-ui,sans-serif;background:#f28c28;color:#111;border:0;border-radius:8px;padding:13px;cursor:pointer">Spelen</button>
+ </form>
+</div>
+<script>
+(() => {
+  const ZOUT = 'AF+vQxLsCHhEFvoivpNqHQ==', ITER = 250000, OPSLAG = 'it-toegang';
+  const poort = document.getElementById('poort'), fout = document.getElementById('pfout'), knop = document.getElementById('pknop'), veld = document.getElementById('pcode');
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const tob64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+  const laad = document.getElementById('laad'); if (laad) laad.textContent = 'Spel wordt geopend';
+  let bundel = null;
+  const haalBundel = async () => bundel || (bundel = window.IT_BUNDEL ? b64(window.IT_BUNDEL) : new Uint8Array(await (await fetch('spel.bin')).arrayBuffer()));
+  const open = async ruw => {
+    const sleutel = await crypto.subtle.importKey('raw', ruw, 'AES-GCM', false, ['decrypt']);
+    const d = await haalBundel();
+    const tekst = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, sleutel, d.slice(12)));
+    return JSON.parse(tekst);
+  };
+  const start = spel => {
+    poort.remove();
+    const st = document.createElement('style'); st.textContent = spel.css; document.head.appendChild(st);
+    for (const [naam, code] of spel.js) { const s = document.createElement('script'); s.textContent = code + '\n//# sourceURL=' + naam; document.body.appendChild(s); }
+  };
+  const vraag = () => { poort.hidden = false; poort.style.display = 'flex'; setTimeout(() => veld.focus(), 50); };
+  if (!window.crypto || !crypto.subtle) { vraag(); fout.textContent = 'Deze browser kan het spel niet openen. Gebruik een nieuwere browser.'; knop.disabled = true; return; }
+  document.getElementById('pform').onsubmit = async e => {
+    e.preventDefault(); fout.textContent = ''; knop.disabled = true; knop.textContent = 'Even controleren';
+    try {
+      const code = veld.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const basis = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+      const ruw = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64(ZOUT), iterations: ITER, hash: 'SHA-256' }, basis, 256);
+      const spel = await open(ruw);
+      try { localStorage.setItem(OPSLAG, tob64(ruw)); } catch (e) {}
+      start(spel);
+    } catch (err) {
+      fout.textContent = err && err.name === 'OperationError' ? 'Die code klopt niet. Controleer hem en probeer het opnieuw.' : 'Het spel kon niet worden geladen. Controleer je internet en probeer het opnieuw.';
+      knop.disabled = false; knop.textContent = 'Spelen';
+    }
+  };
+  const bewaard = (() => { try { return localStorage.getItem(OPSLAG); } catch (e) { return null; } })();
+  if (!bewaard) return vraag();
+  open(b64(bewaard)).then(start).catch(err => { if (err && err.name === 'OperationError') { try { localStorage.removeItem(OPSLAG); } catch (e) {} } vraag(); });
+})();
+</script>
+
+<div id="upd" hidden style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1d2329;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 15px/1.4 Overpass,system-ui,sans-serif;display:flex;gap:12px;align-items:center;max-width:94vw"><span>Er is een nieuwe versie van Infra Tycoon.</span><button id="updja" style="font:inherit;background:#f28c28;color:#111;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">Nu bijwerken</button><button id="updnee" aria-label="Later" style="font:inherit;background:none;color:#fff;border:0;cursor:pointer">Later</button></div>
+<script>window.IT_VERSIE = '20261219-2226';
+(() => { const box = document.getElementById('upd'); let wacht = null, herl = false;
+  const toon = w => { wacht = w; box.hidden = false; box.style.display = 'flex'; };
+  document.getElementById('updnee').onclick = () => { box.hidden = true; box.style.display = 'none'; };
+  document.getElementById('updja').onclick = () => { if (wacht) wacht.postMessage('nu'); else location.reload(); };
+  if (location.protocol === 'file:') { fetch('https://luuk472.github.io/infra-tycoon/versie.json?' + Date.now()).then(r => r.json()).then(v => { if (v.versie > window.IT_VERSIE) { box.querySelector('span').innerHTML = 'Er is een nieuwe versie. <a href="https://luuk472.github.io/infra-tycoon/" style="color:#f28c28">Speel op de website</a> of download het nieuwe offline bestand daar.'; document.getElementById('updja').hidden = true; box.hidden = false; box.style.display = 'flex'; } }).catch(() => {}); return; }
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) toon(reg.waiting);
+    reg.addEventListener('updatefound', () => { const n = reg.installing; n && n.addEventListener('statechange', () => { if (n.state === 'installed' && navigator.serviceWorker.controller) toon(n); }); });
+    setInterval(() => reg.update().catch(() => {}), 20 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!herl) { herl = true; location.reload(); } });
+})();</script>
+</body>
+</html>
