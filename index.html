@@ -88,7 +88,7 @@
 </script>
 
 <div id="upd" hidden style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1d2329;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 15px/1.4 Overpass,system-ui,sans-serif;display:flex;gap:12px;align-items:center;max-width:94vw"><span>Er is een nieuwe versie van Infra Tycoon.</span><button id="updja" style="font:inherit;background:#f28c28;color:#111;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">Nu bijwerken</button><button id="updnee" aria-label="Later" style="font:inherit;background:none;color:#fff;border:0;cursor:pointer">Later</button></div>
-<script>window.IT_VERSIE = '20261223-0138';
+<script>window.IT_VERSIE = '20261223-0140';
 (() => { const box = document.getElementById('upd'); let wacht = null, herl = false;
   const toon = w => { wacht = w; box.hidden = false; box.style.display = 'flex'; };
   document.getElementById('updnee').onclick = () => { box.hidden = true; box.style.display = 'none'; };
