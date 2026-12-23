@@ -60,8 +60,12 @@
     return JSON.parse(tekst);
   };
   let sleutelRuw = null;
+  /* start het spel niet goed op, dan geen leeg scherm maar uitleg en een knop die het spel vers ophaalt. Opgeslagen spellen blijven staan */
+  const fouten = []; addEventListener('error', e => { if (fouten.length < 4) fouten.push(String(e.message || e).slice(0, 160)); });
+  const herstel = () => { if (window.CX || document.getElementById('itherstel')) return; const d = document.createElement('div'); d.id = 'itherstel'; d.style.cssText = 'position:fixed;inset:0;z-index:10001;background:#1d2329;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;font:16px/1.5 Overpass,system-ui,sans-serif'; d.innerHTML = '<div style="background:#262e35;border-radius:14px;padding:26px;max-width:440px"><h1 style="margin:0 0 8px;font-size:24px">Het spel start niet goed op</h1><p style="margin:0 0 12px;color:#c9d1d8">Meestal komt dat door een oude versie die op dit apparaat bewaard is. Haal het spel opnieuw op. Je opgeslagen spellen blijven gewoon staan.</p><p id="itfout" style="font-size:13px;color:#ff9b8a;margin:0 0 14px"></p><button id="itopnieuw" style="width:100%;font:800 17px/1 Overpass,system-ui,sans-serif;background:#f28c28;color:#111;border:0;border-radius:8px;padding:13px;cursor:pointer">Spel opnieuw ophalen</button></div>'; document.body.appendChild(d); d.querySelector('#itfout').textContent = fouten.length ? 'Melding: ' + fouten.join(' | ') : ''; d.querySelector('#itopnieuw').onclick = async () => { try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) { } location.reload(); }; };
+  setTimeout(() => { if (!window.CX && document.getElementById('poort') && document.getElementById('poort').hidden) herstel(); }, 20000);
   const start = spel => {
-    poort.remove(); window.IT_SLEUTEL = sleutelRuw;
+    poort.remove(); window.IT_SLEUTEL = sleutelRuw; setTimeout(() => { if (!window.CX || !document.querySelector('#top') || !document.querySelector('#top').children.length) herstel(); }, 12000);
     const st = document.createElement('style'); st.textContent = spel.css; document.head.appendChild(st);
     for (const [naam, code] of spel.js) { const s = document.createElement('script'); s.textContent = code + '\n//# sourceURL=' + naam; document.body.appendChild(s); }
   };
@@ -88,7 +92,7 @@
 </script>
 
 <div id="upd" hidden style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1d2329;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 15px/1.4 Overpass,system-ui,sans-serif;display:flex;gap:12px;align-items:center;max-width:94vw"><span>Er is een nieuwe versie van Infra Tycoon.</span><button id="updja" style="font:inherit;background:#f28c28;color:#111;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">Nu bijwerken</button><button id="updnee" aria-label="Later" style="font:inherit;background:none;color:#fff;border:0;cursor:pointer">Later</button></div>
-<script>window.IT_VERSIE = '20261223-1636';
+<script>window.IT_VERSIE = '20261223-1740';
 (() => { const box = document.getElementById('upd'); let wacht = null, herl = false;
   const toon = w => { wacht = w; box.hidden = false; box.style.display = 'flex'; };
   document.getElementById('updnee').onclick = () => { box.hidden = true; box.style.display = 'none'; };
