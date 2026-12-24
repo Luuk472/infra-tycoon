@@ -85,7 +85,9 @@
     const st = document.createElement('style'); st.textContent = spel.css; document.head.appendChild(st);
     /* scripts een voor een, met een adempauze ertussen: zo blijft het laadscherm bijwerken en hangt de pagina niet een halve minuut vast */
     const L = spel.js, n = L.length; let i = 0;
-    const volgende = () => { if (i >= n) return klaar(); const [naam, code] = L[i++]; const s = document.createElement('script'); s.textContent = code + '\n//# sourceURL=' + naam; document.body.appendChild(s); stap(i < n ? 'Spel laden (' + i + ' van ' + n + ')' : '3D-wereld opbouwen', 0.12 + 0.68 * i / n); setTimeout(volgende, 0); };
+    const volgende = () => { if (i >= n) return klaar(); const [naam, code] = L[i++]; const s = document.createElement('script'); s.textContent = code + '\n//# sourceURL=' + naam; document.body.appendChild(s); stap(i < n ? 'Spel laden (' + i + ' van ' + n + ')' : '3D-wereld opbouwen', 0.12 + 0.68 * i / n); verder(); };
+    /* staat het venster op de achtergrond, dan remt de browser setTimeout af tot eens per seconde of minder: dan via een berichtkanaal, dat loopt door */
+    const mc = window.MessageChannel ? new MessageChannel() : null; if (mc) mc.port1.onmessage = () => volgende(); const verder = () => { if (mc && document.hidden) mc.port2.postMessage(0); else setTimeout(volgende, 0); };
     const klaar = () => { window.IT_GESTART = 1; setTimeout(() => { if (!window.CX || !document.querySelector('#top') || !document.querySelector('#top').children.length) herstel(); }, 12000);
       let t = 0; const kijk = () => { t++; if (window.CX && document.querySelector('#top') && document.querySelector('#top').children.length) { stap('Bijna klaar', 0.97); requestAnimationFrame(() => requestAnimationFrame(laadWeg)); setTimeout(laadWeg, 700) /* Safari tekent geen beelden in een venster dat niet zichtbaar is: dan toch weg */; return; } stap('3D-wereld opbouwen', Math.min(0.95, 0.8 + t * 0.01)); if (!lklaar) setTimeout(kijk, 250); }; kijk(); };
     volgende();
@@ -113,7 +115,7 @@
 </script>
 
 <div id="upd" hidden style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#1d2329;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 15px/1.4 Overpass,system-ui,sans-serif;display:flex;gap:12px;align-items:center;max-width:94vw"><span>Er is een nieuwe versie van Infra Tycoon.</span><button id="updja" style="font:inherit;background:#f28c28;color:#111;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">Nu bijwerken</button><button id="updnee" aria-label="Later" style="font:inherit;background:none;color:#fff;border:0;cursor:pointer">Later</button></div>
-<script>window.IT_VERSIE = '20261224-2256';
+<script>window.IT_VERSIE = '20261224-2309';
 (() => { const box = document.getElementById('upd'); let wacht = null, herl = false;
   const toon = w => { wacht = w; box.hidden = false; box.style.display = 'flex'; };
   document.getElementById('updnee').onclick = () => { box.hidden = true; box.style.display = 'none'; };
